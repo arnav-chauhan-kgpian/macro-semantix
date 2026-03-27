@@ -1,0 +1,84 @@
+---
+# SECTION 1: EXPERIMENTAL DESIGN & DATA PARTITIONING
+experimental_design:
+  regime_definitions:
+    - regime_name: "Pre-COVID"
+      start_date: "2019-11-01"
+      end_date: "2019-12-31"
+    - regime_name: "COVID"
+      start_date: "2020-01-01"
+      end_date: "2020-03-23"
+    - regime_name: "Post-COVID"
+      start_date: "2020-05-01"
+      end_date: "2020-07-01"
+    - regime_name: "Rate-Hike"
+      start_date: "2022-02-15"
+      end_date: "2022-06-15"
+
+  data_split_ratios:
+    training: 0.60
+    validation: 0.20
+    testing: 0.20
+
+# SECTION 2: FEATURE ENGINEERING PARAMETERS
+feature_engineering:
+  tfidf:
+    max_features: 2000
+  sentence_embeddings:
+    model_identifier: "sentence-transformers/all-MiniLM-L6-v2"
+    embedding_dimension: 384
+
+# SECTION 3: MODEL ARCHITECTURE & TRAINING SPECIFICATIONS
+model_training:
+  global_params:
+    learning_rate: 0.001
+    batch_size: 64
+    optimizer: "Adam"
+    loss_function: "MeanSquaredError"
+
+  architectures:
+    lstm:
+      input_size: 2000
+      hidden_size: 256
+      dropout: 0.2
+    text_transformer:
+      base_model_identifier: "distilbert-base-uncased"
+      hidden_size: 768
+      dropout: 0.2
+    feature_transformer:
+      input_size: 2384
+      hidden_size: 256
+      dropout: 0.2
+
+# SECTION 4: DIAGNOSTIC METRIC COMPUTATION PARAMETERS
+diagnostics:
+  nlics_metric:
+    llm_provider: "OpenAI"
+    llm_model_identifier: "gpt-4-turbo-2024-04-09"
+    api_key: "ENV_OPENAI_API_KEY"
+    llm_settings:
+      temperature: 0.0
+      max_tokens: 5
+      logprobs: true
+
+    scoring_rules:
+      confidence_threshold: 0.80
+      score_mapping:
+        "Yes": 1.0
+        "No": 0.0
+        "Uncertain": 0.5
+
+    prompt_template:
+      system: |
+        You are an expert financial analyst specializing in Natural Language Inference (NLI). Your task is to assess the logical relationship between a financial news excerpt and a prediction about a stock's movement.
+        Analyze the provided news text as the premise and the prediction as the hypothesis. Determine if the premise logically supports the hypothesis.
+        You MUST respond with ONLY ONE of the following three words:
+        - 'Yes' if the news logically supports the prediction.
+        - 'No' if the news logically contradicts the prediction or provides no support.
+        - 'Uncertain' if there is not enough information to make a clear judgment.
+        Do NOT provide any explanations, justifications, or additional text. Your entire response must be a single word.
+      user: |
+        News: "{news_excerpt}"
+        Prediction: "{prediction_hypothesis}"
+        Question: Is the prediction logically supported by the news?
+        Answer:
